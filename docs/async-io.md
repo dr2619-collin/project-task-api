@@ -374,13 +374,13 @@ instructions.
    macOS or Linux:
 
    ```bash
-   SYNC_THREADPOOL_SIZE=40 uv run uvicorn app.main:app --reload
+   SYNC_THREADPOOL_SIZE=40 uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
    Windows PowerShell:
 
    ```powershell
-   $env:SYNC_THREADPOOL_SIZE = "40"; uv run uvicorn app.main:app --reload
+   $env:SYNC_THREADPOOL_SIZE = "40"; uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
 2. In a second terminal at the repository root, execute the k6 script:
@@ -407,13 +407,13 @@ With 80 requests, this should require two batches of 40 blocking waits.
    macOS or Linux:
 
    ```bash
-   SYNC_THREADPOOL_SIZE=10 uv run uvicorn app.main:app --reload
+   SYNC_THREADPOOL_SIZE=10 uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
    Windows PowerShell:
 
    ```powershell
-   $env:SYNC_THREADPOOL_SIZE = "10"; uv run uvicorn app.main:app --reload
+   $env:SYNC_THREADPOOL_SIZE = "10"; uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
 2. In a second terminal at the repository root, execute the same synchronous
@@ -462,13 +462,13 @@ can overlap even though the synchronous threadpool remains limited to 10.
    macOS or Linux:
 
    ```bash
-   SYNC_THREADPOOL_SIZE=80 uv run uvicorn app.main:app --reload
+   SYNC_THREADPOOL_SIZE=80 uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
    Windows PowerShell:
 
    ```powershell
-   $env:SYNC_THREADPOOL_SIZE = "80"; uv run uvicorn app.main:app --reload
+   $env:SYNC_THREADPOOL_SIZE = "80"; uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
    ```
 
 2. In a second terminal at the repository root, execute the synchronous k6

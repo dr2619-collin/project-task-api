@@ -1,5 +1,6 @@
 """FastAPI application for the Project and Task Management API."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from anyio.to_thread import current_default_thread_limiter
@@ -11,6 +12,11 @@ from app.database.session import create_database
 from app.error_handlers import register_error_handlers
 from app.middleware.legacy_api import add_legacy_api_headers
 from app.models.base import Base
+from app.middleware.request_logging import RequestLoggingMiddleware
+from app.observability.logging_config import (
+    configure_app_logging,
+    safe_settings_summary,
+)
 from app.routers.async_demo import router as async_demo_router
 from app.routers.projects import router as projects_router
 from app.routers.streaming import router as streaming_router
@@ -19,6 +25,8 @@ from app.routers.realtime import router as realtime_router
 from app.services.in_memory_store import InMemoryStore
 from app.services.projects import DatabaseProjectService, InMemoryProjectService
 from app.services.tasks import DatabaseTaskService, InMemoryTaskService
+
+logger = logging.getLogger(__name__)
 
 # Tag descriptions organize related operations and explain each resource group
 # in Swagger UI and ReDoc.
@@ -57,6 +65,14 @@ async def lifespan(application: FastAPI):
     """Initialize application-scoped infrastructure at startup."""
     settings = Settings()
     application.state.settings = settings
+    configure_app_logging(settings)
+    logger.info(
+        "application_settings_loaded",
+        extra={
+            "event": "application_settings_loaded",
+            "settings": safe_settings_summary(settings),
+        },
+    )
 
     # FastAPI runs normal `def` routes and synchronous dependencies in AnyIO's
     # shared threadpool. This setting limits concurrent threadpool work.
@@ -97,6 +113,10 @@ app = FastAPI(
 )
 register_error_handlers(app)
 app.middleware("http")(add_legacy_api_headers)
+
+
+# This outer HTTP middleware assigns request IDs and records final responses.
+app.add_middleware(RequestLoggingMiddleware)
 
 
 # Keep the original paths during migration, but direct new clients to /api/v1.

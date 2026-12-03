@@ -26,7 +26,8 @@ def create_database(settings: Settings) -> DatabaseInfrastructure:
 
     # The engine owns the connection pool. Sessions borrow connections from it
     # only when database work begins.
-    engine = create_engine(settings.database_url, echo=settings.database_echo_sql)
+    # Keep echo disabled so SQL records use the configured shared JSON handler.
+    engine = create_engine(settings.database_url, echo=False)
 
     # This factory creates a separate Session for each service operation. It is
     # shared by services, but a Session itself is never shared between requests.

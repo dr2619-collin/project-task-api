@@ -313,10 +313,11 @@ database = create_database(settings)
 engine = database.engine
 ```
 
-Set `DATABASE_ECHO_SQL=true` in `.env` during development to print generated SQL
-in the server terminal. `Settings` validates the value and passes it to
-`create_engine()`. This is useful for learning and debugging, but it can be
-noisy and should not normally be enabled in production.
+Set `DATABASE_SQL_LOG_LEVEL=INFO` in `.env` during development to log generated
+SQL and bound parameter values. Use `DEBUG` to include result rows, or
+`WARNING` to suppress routine SQL statements. SQLAlchemy records use the same
+JSON formatter as the application logs. These logs can be noisy and may expose
+data, so use a restrictive level in production.
 
 For PostgreSQL, SQLAlchemy’s default `QueuePool` settings are:
 

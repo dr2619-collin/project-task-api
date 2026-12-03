@@ -21,3 +21,6 @@ wheels/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Local file-logging output
+logs/

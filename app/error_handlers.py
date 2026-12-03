@@ -1,5 +1,6 @@
 """Centralized conversion of application failures into RFC 9457 responses."""
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request, status
@@ -12,6 +13,7 @@ from app.exceptions import DomainError
 
 # Shared base for the problem type URIs returned by this API.
 PROBLEM_BASE_URL = "https://project-task-api.local/problems/"
+logger = logging.getLogger(__name__)
 
 
 def problem_response(
@@ -35,11 +37,15 @@ def problem_response(
     }
     if errors is not None:
         body["errors"] = errors
+    response_headers = dict(headers or {})
+    request_id = getattr(request.state, "request_id", None)
+    if request_id:
+        response_headers["X-Request-ID"] = request_id
     return JSONResponse(
         status_code=status_code,
         content=jsonable_encoder(body),
         media_type="application/problem+json",
-        headers=headers,
+        headers=response_headers,
     )
 
 
@@ -101,9 +107,17 @@ def handle_validation_error(
     )
 
 
-def handle_unexpected_error(request: Request, _exc: Exception) -> JSONResponse:
+def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Return a safe response without exposing unexpected failure details."""
     # Do not send exception internals to clients; unexpected errors become safe 500s.
+    logger.error(
+        "unexpected_request_error",
+        extra={
+            "event": "unexpected_request_error",
+            "request_id": getattr(request.state, "request_id", None),
+        },
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
     return problem_response(
         request,
         problem_type="internal-server-error",

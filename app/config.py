@@ -13,13 +13,33 @@ class StorageBackend(StrEnum):
     MEMORY = "memory"
 
 
+class LogLevel(StrEnum):
+    """Application log thresholds available to local and container runs."""
+
+    DEBUG = "DEBUG"
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+    CRITICAL = "CRITICAL"
+
+
+class LogDestination(StrEnum):
+    """Supported destinations for application log events."""
+
+    CONSOLE = "console"
+    FILE = "file"
+
+
 class Settings(BaseSettings):
     """Typed application settings loaded from environment variables and .env."""
 
     database_url: str | None = None
-    database_echo_sql: bool = False
+    database_sql_log_level: LogLevel = LogLevel.WARNING
     storage_backend: StorageBackend = StorageBackend.DATABASE
     sync_threadpool_size: int = Field(default=40, ge=1)
+    log_level: LogLevel = LogLevel.INFO
+    log_destination: LogDestination = LogDestination.CONSOLE
+    log_file_path: str = "logs/project-task-api.log"
     demo_member_token: str = "member-demo-token"
     demo_admin_token: str = "admin-demo-token"
 

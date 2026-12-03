@@ -14,3 +14,5 @@ This cumulative guide follows the Project and Task API in the order concepts app
 - [Module 08 — Authentication and authorization](software-development/module-08-authentication-and-authorization.md)
 - [Module 09 — Async I/O and concurrency limits](software-development/module-09-async-io-and-concurrency.md)
 - [Module 10 — Evolve public APIs safely](software-development/module-10-evolve-public-apis-safely.md)
+- [Module 11 — Real-time communication](software-development/module-11-realtime-communication.md)
+- [Module 12 — Observability and deployment](software-development/module-12-observability-and-deployment.md)

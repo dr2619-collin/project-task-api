@@ -81,8 +81,12 @@ def test_body_validation_uses_problem_details(
 
 
 def test_unexpected_error_does_not_expose_internal_details(
-    reset_database: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # This handler test does not need PostgreSQL; keep it runnable with the
+    # same lightweight in-memory setup as the other boundary-only checks.
+    monkeypatch.setenv("STORAGE_BACKEND", "memory")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
     from app.main import app
 
     def raise_for_test() -> None:
@@ -91,11 +95,15 @@ def test_unexpected_error_does_not_expose_internal_details(
     app.add_api_route("/_test/unexpected-error", raise_for_test, include_in_schema=False)
     try:
         with TestClient(app, raise_server_exceptions=False) as error_client:
-            response = error_client.get("/_test/unexpected-error")
+            response = error_client.get(
+                "/_test/unexpected-error",
+                headers={"X-Request-ID": "unexpected-error-test"},
+            )
     finally:
         app.router.routes.pop()
 
     assert_problem(response, 500, "internal-server-error", "/_test/unexpected-error")
+    assert response.headers["x-request-id"] == "unexpected-error-test"
     assert "internal test failure" not in response.text
 
 

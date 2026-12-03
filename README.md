@@ -2,19 +2,19 @@
 
 The Project and Task Management API organizes work into Projects and Tasks. Users can create, view, replace, and delete both resources, and each Task belongs to one Project. This repository is the cumulative course demonstration for SDEV 3310; every module branch builds on the previous one.
 
-## Module 11 scope
+## Module 12 scope
 
-Module 11 introduces HTTP streaming and WebSockets as communication approaches.
-`GET /api/v1/stream` is a public endpoint that sends a finite sequence of
-sample events. Run `curl -N http://localhost:8000/api/v1/stream` to see the
-frames arrive progressively. `ws://localhost:8000/ws/messages` is a public
-demonstration WebSocket that broadcasts each received text message as JSON to
-the other clients connected to the same application process.
-
-Project and Task CRUD still use REST. The API retains Module 10's Problem
-Details error format and `/api/v1` routes; the original unversioned resource
-paths remain available during their deprecation period. See
-[WebSockets and Streaming](docs/websockets-and-streaming.md) for details.
+Module 12 adds configurable structured HTTP request logs and a Docker Compose
+setup that runs the API with PostgreSQL. Logs include a request ID, route
+path, status code, and duration; completion events omit credentials and
+request bodies. Students can choose a log level and, for a local API run, send
+logs to the console or a rotating file. The containerized API writes logs to
+the console so Docker can collect them. See [Observability and
+Monitoring](docs/observability-and-monitoring.md) for logging and monitoring
+concepts, [Docker and Deployment](docs/docker-and-deployment.md) for containers
+and production deployment concepts, and [Logging and Docker
+Demonstrations](docs/observability-and-docker-demos.md) for the
+hands-on scenarios.
 
 The application retains the Module 05 persistence architecture:
 
@@ -29,8 +29,6 @@ The application uses SQLAlchemy 2.x as its ORM and Psycopg as the PostgreSQL dri
 The service layer has database-backed and in-memory implementations behind the same service contracts. PostgreSQL is the default; set `STORAGE_BACKEND=memory` in `.env` to run the application with process-local lists instead.
 
 See [Software Development Principles and Practices](docs/software-development-principles.md) for the development practices demonstrated by the current module.
-For Module 11's framework-agnostic real-time communication principles, see
-[Real-Time Communication](docs/software-development/module-11-realtime-communication.md).
 
 ## Setup
 
@@ -50,12 +48,14 @@ your terminal:
 ```text
 git clone https://github.com/dr2619-collin/project-task-api.git
 cd project-task-api
-git switch module-10
+git switch module-12
 ```
 
 ## Install dependencies
 
-From the repository root, run:
+The Docker image installs the API's dependencies during its build. From the
+repository root, install the project environment when you need to run tests or
+run the API directly on your computer:
 
 ```bash
 uv sync
@@ -63,83 +63,53 @@ uv sync
 
 If the required Python version is unavailable, `uv sync` downloads it. It also creates the virtual environment and installs the dependencies recorded in `uv.lock`.
 
-## Run the API
+## Run the API and PostgreSQL
 
-Before starting the API, copy the sample environment file:
+Docker Desktop must be running. From the repository root, copy the sample
+Compose settings and start the application. Compose reads `.env` for variable
+substitution in `compose.yaml` and passes selected values to the containers;
+it does not copy `.env` into the API image.
 
 ```bash
 cp .env.example .env
+docker compose up --build
 ```
 
-The local connection uses the database user account and password created by the database setup script:
+Compose builds the API image, starts PostgreSQL, waits for its health check,
+and then starts the API. Open `http://localhost:8000/docs` to use the API.
+The Compose file passes the configured storage backend, database SQL log level,
+application log level, and demo-token settings into the API container. It sets
+the container's database URL to use `postgres:5432`; the `localhost:5432` URL
+in `.env.example` is for running the API directly on the host.
 
-```text
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/project_task
-```
+### How the database is created
 
-The URL identifies the database dialect and driver, username, password, host, port, and database name. The `postgres:postgres` username and password are intentionally simple credentials for this local course demo only. Never reuse them in production; load unique credentials at runtime from a secret manager such as HashiCorp Vault or AWS Secrets Manager, or from protected environment configuration. Do not commit `.env`; it is excluded by `.gitignore`.
+There is no longer a manual database setup command. On its first start with an
+empty data volume, the PostgreSQL image uses `POSTGRES_DB`, `POSTGRES_USER`,
+and `POSTGRES_PASSWORD` from `.env` to create the `project_task` database and
+its login account. The named volume retains the database when containers stop,
+so this initialization does not run again over existing data.
+Changing these values later does not replace the database or update its
+existing login account.
 
-`DATABASE_URL` is required when `STORAGE_BACKEND=database`. It has no credential
-default in the application source. The in-memory backend does not require a
-database URL.
+After PostgreSQL passes its health check, Compose starts the API. During API
+startup, SQLAlchemy's `Base.metadata.create_all()` creates the missing
+`projects` and `tasks` tables from the ORM models. It does not alter an
+existing table when a model changes; schema changes later in development should
+use database migrations.
 
-Choose the storage backend in `.env` before starting the API:
+Inside the Compose network, the API connects to PostgreSQL by the service name
+`postgres` on port `5432`. Tools running on your computer connect through
+`localhost:5432`.
 
-```text
-STORAGE_BACKEND=database
-```
-
-Use `database` for PostgreSQL persistence (the default), or set it to `memory` to use process-local in-memory data while experimenting. The in-memory backend protects compound list operations with a process-local lock, but data is still lost when the API stops and is not shared across workers or containers.
-
-Module 08 also defines two local course-demo Bearer tokens:
-
-```text
-DEMO_MEMBER_TOKEN=member-demo-token
-DEMO_ADMIN_TOKEN=admin-demo-token
-```
-
-They demonstrate the request flow only. They are not production secrets and are intentionally easy to recognize in this course repository.
-
-To see SQLAlchemy-generated SQL in the development-server terminal, set this value in `.env`:
-
-```text
-DATABASE_ECHO_SQL=true
-```
-
-Leave it set to `false` when SQL logging is not needed.
+To inspect the tables from the repository root:
 
 ```bash
-uv run uvicorn app.main:app --reload
+docker compose exec postgres psql -U postgres -d project_task -c '\dt'
 ```
 
-- FastAPI defines routes and handles API requests.
-- Uvicorn listens for HTTP connections and passes requests to FastAPI.
-- `uv` manages the Python environment and runs the installed command.
-- `--reload` restarts the development server after source-code changes.
-- `Settings` reads and validates `.env` and environment variables when the
-  application starts.
-
-The development server is available at `http://localhost:8000`. On startup, the application creates the `projects` and `tasks` tables when they do not exist.
-
-After the first successful startup, confirm that the `projects` and `tasks` tables were created in `project_task`.
-
-From a terminal, run:
-
-```bash
-psql -h localhost -U postgres -d project_task -W -c '\dt'
-```
-
-On Windows PowerShell, if PostgreSQL has not yet been added to `PATH`, run:
-
-```powershell
-& "C:\Program Files\PostgreSQL\18\bin\psql.exe" -h localhost -U postgres -d project_task -W -c "\dt"
-```
-
-Enter the local password, `postgres`, when prompted. The result should list the `projects` and `tasks` tables in the `public` schema.
-
-You can also use **pgAdmin 4**, a PostgreSQL GUI client (already installed by the Windows installer; macOS users may install it separately).
-
-In pgAdmin 4:
+The tables appear under the `public` schema. You can also connect with pgAdmin
+4 if you have it installed:
 
 - Host: `localhost`
 - Port: `5432`
@@ -147,13 +117,59 @@ In pgAdmin 4:
 - Password: `postgres`
 - Database: `project_task`
 
-Then open **Schemas → public → Tables** to inspect the tables.
+Then open **Schemas → public → Tables**.
 
-For a deeper explanation of sessions, transactions, and database connections, see [Database Sessions and Connection Pooling](docs/database-sessions-and-connection-pooling.md).
+The database credentials in `.env.example` are for local course use only. Do
+not reuse them in production; production credentials should be securely
+managed, for example in a secret manager. Do not commit `.env`; it is excluded
+by `.gitignore`.
+
+For more on sessions, transactions, and database connections, see [Database
+Sessions and Connection Pooling](docs/database-sessions-and-connection-pooling.md).
+
+### View logs and stop the services
+
+The API container writes JSON logs to its console. In another terminal, follow
+them with:
+
+```bash
+docker compose logs -f api
+```
+
+`LOG_LEVEL` in `.env` controls the container's log threshold. Stop the services
+with **Control+C** or run `docker compose down` from another terminal. The
+named PostgreSQL volume remains after `docker compose down`, so the data is
+available the next time you start the services. Automated integration tests
+use a separate temporary Testcontainers database.
+
+## Run the API on your computer with Compose PostgreSQL
+
+If you want to run the Python API outside Docker while keeping PostgreSQL in a
+container, start only the PostgreSQL service and run Uvicorn on your computer.
+Docker Desktop must be running. If you have not created `.env` yet, copy the
+sample file first; Compose uses its `POSTGRES_*` values to initialize the
+database, and the API uses its `DATABASE_URL` with `localhost` to connect from
+your computer.
+
+```bash
+cp .env.example .env
+docker compose up -d postgres
+```
+
+If `.env` already exists, skip the copy command. From the repository root, run
+the API:
+
+```bash
+uv run uvicorn app.main:app --reload --log-config app/observability/uvicorn-logging.json
+```
+
+Open `http://localhost:8000/docs`. Stop the API with **Control+C**. Stop the
+PostgreSQL container with `docker compose stop postgres`; its data remains in
+the named volume for the next start.
 
 ## Run automated tests
 
-If Docker Desktop is not installed and running, follow the Docker Desktop setup instructions for your operating system: [Windows](docs/windows-setup.md#6-install-docker-desktop-for-automated-testing) or [macOS](docs/macos-setup.md#6-install-docker-desktop-for-automated-testing).
+If Docker Desktop is not installed and running, follow the Docker Desktop setup instructions for your operating system: [Windows](docs/windows-setup.md#5-install-docker-desktop) or [macOS](docs/macos-setup.md#5-install-docker-desktop).
 
 The test suite has three complementary levels:
 
@@ -161,7 +177,7 @@ The test suite has three complementary levels:
 - **Database integration tests** use `TestClient` to send requests through the API and use a temporary PostgreSQL database. Memory router integration tests use the same application boundary without PostgreSQL.
 - **Conformance tests** check the generated OpenAPI contract, representative client-visible responses, and invalid requests.
 
-Before running integration or conformance tests, start Docker Desktop. Testcontainers uses Docker Desktop to start a disposable PostgreSQL container automatically. The container is created for the pytest session and removed when the test run finishes. It is never the local `project_task` development database.
+Before running integration or conformance tests, start Docker Desktop. Testcontainers uses Docker Desktop to start a disposable PostgreSQL container automatically. The container is created for the pytest session and removed when the test run finishes. It is separate from the Compose `project_task` development database.
 
 Run all tests from the repository root:
 
@@ -359,6 +375,8 @@ project-task-api/
 │   ├── error_handlers.py
 │   ├── config.py
 │   ├── dependencies.py
+│   ├── middleware/
+│   │   └── request_logging.py
 │   ├── models/
 │   │   ├── base.py
 │   │   ├── project.py
@@ -374,6 +392,9 @@ project-task-api/
 │   ├── realtime/
 │   │   ├── __init__.py
 │   │   └── connection_manager.py
+│   ├── observability/
+│   │   ├── __init__.py
+│   │   └── logging_config.py
 │   ├── schemas/
 │   │   ├── async_demo.py
 │   │   ├── problem_details.py
@@ -394,11 +415,12 @@ project-task-api/
 │   │       └── in_memory.py
 │   ├── exceptions.py
 │   └── main.py
+├── .dockerignore
+├── compose.yaml
+├── Dockerfile
 ├── .env.example
 ├── pyproject.toml
 ├── scripts/
-│   ├── database/
-│   │   └── setup_database.sql
 │   └── load/
 │       └── async-demo.js
 ├── tests/
@@ -409,6 +431,7 @@ project-task-api/
 │   │   └── test_openapi_contract.py
 │   ├── integration/
 │   │   ├── test_error_handling_and_api_evolution.py
+│   │   ├── test_request_logging.py
 │   │   ├── test_websockets_and_streaming.py
 │   │   ├── repositories/
 │   │   └── routers/
@@ -419,6 +442,8 @@ project-task-api/
 │   │           ├── test_projects.py
 │   │           └── test_tasks.py
 │   └── unit/
+│       ├── observability/
+│       │   └── test_logging_config.py
 │       ├── auth/
 │       ├── schemas/
 │       └── services/
